@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BPSRRaidCodeChecker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg-secondary: #f5f5f3;
+      --text: #1a1a18;
+      --text-secondary: #6b6b67;
+      --text-tertiary: #9b9b96;
+      --border: rgba(0,0,0,0.15);
+      --border-hover: rgba(0,0,0,0.3);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --green-bg: #EAF3DE;
+      --green-text: #3B6D11;
+      --amber-bg: #FAEEDA;
+      --amber-text: #854F0B;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1e1c;
+        --bg-secondary: #2a2a28;
+        --text: #f0ede8;
+        --text-secondary: #a8a8a4;
+        --text-tertiary: #6b6b67;
+        --border: rgba(255,255,255,0.15);
+        --border-hover: rgba(255,255,255,0.3);
+        --green-bg: #173404;
+        --green-text: #C0DD97;
+        --amber-bg: #412402;
+        --amber-text: #FAC775;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app { width: 100%; max-width: 560px; }
+
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+    .title { font-size: 20px; font-weight: 500; color: var(--text); }
+
+    .reset-btn {
+      background: transparent;
+      border: 0.5px solid var(--border-hover);
+      border-radius: var(--radius-md);
+      padding: 7px 16px; cursor: pointer;
+      font-size: 13px; color: var(--text-secondary);
+      transition: background 0.15s;
+    }
+    .reset-btn:hover { background: var(--bg-secondary); }
+
+    .progress {
+      display: flex; gap: 6px; margin-bottom: 1.5rem;
+    }
+    .progress-step {
+      flex: 1; height: 4px; border-radius: 2px;
+      background: var(--border); transition: background 0.3s;
+    }
+    .progress-step.active { background: #185FA5; }
+    .progress-step.done { background: #639922; }
+
+    .breadcrumb {
+      background: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      margin-bottom: 1.5rem;
+      font-size: 13px;
+      color: var(--text-secondary);
+      min-height: 40px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .bc-tag {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 3px 10px;
+      font-size: 13px; font-weight: 500;
+      color: var(--text);
+    }
+    .bc-tag.score {
+      background: var(--amber-bg);
+      color: var(--amber-text);
+      border-color: transparent;
+    }
+    .bc-arrow { color: var(--text-tertiary); }
+
+    .next-input-box {
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .next-input-label { font-size: 13px; color: var(--text-secondary); }
+    .next-input-value { font-size: 28px; font-weight: 500; color: var(--text); }
+
+    .step-label {
+      font-size: 14px; color: var(--text-secondary); margin-bottom: 12px;
+    }
+
+    .options-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem; }
+
+    .opt-btn {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: 50%;
+      width: 64px; height: 64px;
+      cursor: pointer;
+      font-size: 20px; font-weight: 500;
+      color: var(--text);
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .opt-btn:hover { border-color: var(--border-hover); background: var(--bg-secondary); }
+    .opt-btn:active { transform: scale(0.95); }
+
+    .result-card {
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      margin-bottom: 1rem;
+    }
+    .result-header {
+      background: var(--green-bg);
+      padding: 10px 16px;
+      font-size: 12px; font-weight: 500;
+      color: var(--green-text);
+    }
+    .result-body {
+      padding: 1.5rem;
+      display: flex; gap: 12px; align-items: center; justify-content: center;
+    }
+    .result-candidate { text-align: center; }
+    .result-or { font-size: 13px; color: var(--text-tertiary); padding: 0 4px; }
+    .result-value { font-size: 38px; font-weight: 500; color: var(--text); }
+
+    .divider { border: none; border-top: 0.5px solid var(--border); margin: 1rem 0; }
+    .back-btn {
+      background: transparent; border: none; cursor: pointer;
+      font-size: 13px; color: var(--text-secondary); padding: 0;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
+    .back-btn:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <span class="title">BPSRRaidCodeChecker</span>
+    <button class="reset-btn" onclick="resetApp()">リセット</button>
+  </div>
+
+  <div class="progress">
+    <div class="progress-step" id="ps1"></div>
+    <div class="progress-step" id="ps2"></div>
+    <div class="progress-step" id="ps3"></div>
+  </div>
+
+  <div class="breadcrumb" id="breadcrumb"></div>
+  <div id="main-content"></div>
+</div>
+
+<script>
+/*
+  フロー定義
+  1111（固定）→ 正解数を選ぶ
+    4 → 終了: 1111
+    0 → 終了: 2222
+    3 → 1122入力 → 正解数 3 or 1 を選ぶ
+    1 → 1122入力 → 正解数 3 or 1 を選ぶ  ※3と1は同じ1122グループに合流
+    2 → 1122入力 → 正解数 2 を選ぶ（1択）→ 1212入力 → 正解数 0,4,2
+
+  1122グループの正解数ごとの結果（表の2回目正解数列より）:
+    3 → 1112 / 1121
+    1 → 1211 / 2111  AND  1222 / 2122  AND  2212 / 2221
+       ※1回目正解数3のとき: 1の選択肢は3つあるが実際には1択ずつ
+       ※表をみると1回目3→2回目3: 1112/1121、1回目3→2回目1: 1211/2111
+                   1回目1→2回目3: 1222/2122、1回目1→2回目1: 2212/2221
+    0 → 終了: 2211
+    4 → 終了: 1122
+    2 → 1212入力 → ...
+
+  つまり2回目の結果は1回目の正解数によっても変わる。
+  以下にすべてのパスを定義する。
+*/
+
+// steps配列: { score, nextStep }
+// nextStep: null | { type:"result", candidates:[] } | { type:"input", value, choices:[] }
+
+// 全パスをフラットに定義
+const PATHS = [
+  // 1回目: 4
+  {
+    round1: 4,
+    result: { type: "result", candidates: ["1111"] }
+  },
+  // 1回目: 0
+  {
+    round1: 0,
+    result: { type: "result", candidates: ["2222"] }
+  },
+  // 1回目: 3 → 1122 → 2回目
+  {
+    round1: 3,
+    input2: "1122",
+    round2choices: [
+      { score: 3, result: { type: "result", candidates: ["1112", "1121"] } },
+      { score: 1, result: { type: "result", candidates: ["1211", "2111"] } },
+    ]
+  },
+  // 1回目: 1 → 1122 → 2回目
+  {
+    round1: 1,
+    input2: "1122",
+    round2choices: [
+      { score: 3, result: { type: "result", candidates: ["1222", "2122"] } },
+      { score: 1, result: { type: "result", candidates: ["2212", "2221"] } },
+    ]
+  },
+  // 1回目: 2 → 1122 → 2回目: 0,4,2 → 2のみ1212へ
+  {
+    round1: 2,
+    input2: "1122",
+    round2choices: [
+      { score: 0, result: { type: "result", candidates: ["2211"] } },
+      { score: 4, result: { type: "result", candidates: ["1122"] } },
+      {
+        score: 2,
+        input3: "1212",
+        round3choices: [
+          { score: 0, result: { type: "result", candidates: ["2121"] } },
+          { score: 4, result: { type: "result", candidates: ["1212"] } },
+          { score: 2, result: { type: "result", candidates: ["1221", "2112"] } },
+        ]
+      },
+    ]
+  },
+];
+
+// 状態管理
+let history = []; // { phase, data }
+let phase = "round1"; // "round1" | "round2" | "round3"
+let selectedPath = null;
+let selectedRound2 = null;
+
+function resetApp() {
+  history = [];
+  phase = "round1";
+  selectedPath = null;
+  selectedRound2 = null;
+  render();
+}
+
+function render() {
+  updateBreadcrumb();
+  updateProgress();
+  const main = document.getElementById("main-content");
+
+  if (phase === "round1") {
+    const scores = PATHS.map(p => p.round1);
+    main.innerHTML = `
+      <p class="step-label">正解数を入力してください</p>
+      <div class="options-grid">
+        ${scores.map((s, i) => `<button class="opt-btn" onclick="selectRound1(${i})">${s}</button>`).join("")}
+      </div>
+    `;
+
+  } else if (phase === "round2") {
+    const choices = selectedPath.round2choices;
+    main.innerHTML = `
+      <div class="next-input-box">
+        <span class="next-input-label">次に入力：</span>
+        <span class="next-input-value">${selectedPath.input2}</span>
+      </div>
+      <p class="step-label">正解数を入力してください</p>
+      <div class="options-grid">
+        ${choices.map((c, i) => `<button class="opt-btn" onclick="selectRound2(${i})">${c.score}</button>`).join("")}
+      </div>
+      <hr class="divider">
+      <button class="back-btn" onclick="goBack()">← 戻る</button>
+    `;
+
+  } else if (phase === "round3") {
+    const choices = selectedRound2.round3choices;
+    main.innerHTML = `
+      <div class="next-input-box">
+        <span class="next-input-label">次に入力：</span>
+        <span class="next-input-value">${selectedRound2.input3}</span>
+      </div>
+      <p class="step-label">正解数を入力してください</p>
+      <div class="options-grid">
+        ${choices.map((c, i) => `<button class="opt-btn" onclick="selectRound3(${i})">${c.score}</button>`).join("")}
+      </div>
+      <hr class="divider">
+      <button class="back-btn" onclick="goBack()">← 戻る</button>
+    `;
+  }
+}
+
+function selectRound1(idx) {
+  const path = PATHS[idx];
+  history.push({ phase: "round1" });
+  selectedPath = path;
+
+  if (path.result) {
+    showResult(path.result.candidates);
+  } else {
+    phase = "round2";
+    render();
+  }
+}
+
+function selectRound2(idx) {
+  const choice = selectedPath.round2choices[idx];
+  history.push({ phase: "round2" });
+  selectedRound2 = choice;
+
+  if (choice.result) {
+    showResult(choice.result.candidates);
+  } else {
+    phase = "round3";
+    render();
+  }
+}
+
+function selectRound3(idx) {
+  const choice = selectedRound2.round3choices[idx];
+  history.push({ phase: "round3" });
+  showResult(choice.result.candidates);
+}
+
+function showResult(candidates) {
+  updateBreadcrumb();
+  updateProgress(true);
+
+  const main = document.getElementById("main-content");
+  const isSingle = candidates.length === 1;
+  const bodyHtml = isSingle
+    ? `<div class="result-candidate"><p class="result-value">${candidates[0]}</p></div>`
+    : `
+      <div class="result-candidate"><p class="result-value">${candidates[0]}</p></div>
+      <div class="result-or">または</div>
+      <div class="result-candidate"><p class="result-value">${candidates[1]}</p></div>
+    `;
+
+  main.innerHTML = `
+    <div class="result-card">
+      <div class="result-header">正解の組み合わせ</div>
+      <div class="result-body">${bodyHtml}</div>
+    </div>
+    <hr class="divider">
+    <button class="back-btn" onclick="goBack()">← 戻る</button>
+  `;
+}
+
+function goBack() {
+  if (history.length === 0) return;
+  const prev = history.pop();
+  phase = prev.phase;
+  if (phase === "round1") {
+    selectedPath = null;
+    selectedRound2 = null;
+  } else if (phase === "round2") {
+    selectedRound2 = null;
+  }
+  render();
+}
+
+function updateBreadcrumb() {
+  const el = document.getElementById("breadcrumb");
+  let parts = [`<span class="bc-tag">1111</span>`];
+
+  for (const h of history) {
+    if (h.phase === "round1" && selectedPath) {
+      parts.push(`<span class="bc-arrow">›</span>`);
+      parts.push(`<span class="bc-tag score">正解数 ${selectedPath.round1}</span>`);
+      if (selectedPath.input2) {
+        parts.push(`<span class="bc-arrow">›</span>`);
+        parts.push(`<span class="bc-tag">${selectedPath.input2}</span>`);
+      }
+    } else if (h.phase === "round2" && selectedRound2) {
+      parts.push(`<span class="bc-arrow">›</span>`);
+      parts.push(`<span class="bc-tag score">正解数 ${selectedRound2.score}</span>`);
+      if (selectedRound2.input3) {
+        parts.push(`<span class="bc-arrow">›</span>`);
+        parts.push(`<span class="bc-tag">${selectedRound2.input3}</span>`);
+      }
+    }
+  }
+
+  // 現在のphaseも表示
+  if (history.length === 0) {
+    // 初期状態
+  }
+
+  el.innerHTML = parts.join("");
+}
+
+function updateProgress(done = false) {
+  let step = 1;
+  if (phase === "round2") step = 2;
+  if (phase === "round3") step = 3;
+  if (done) step = history.length;
+
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById("ps" + i);
+    if (!el) continue;
+    el.className = "progress-step";
+    if (done && i <= step) el.classList.add("done");
+    else if (i < step) el.classList.add("done");
+    else if (i === step) el.classList.add("active");
+  }
+}
+
+resetApp();
+</script>
+</body>
+</html>
